@@ -34,33 +34,36 @@ export function patchNativeResources(clientDir, nativeDict, dryRun = false) {
     }
   }
 
-  // 1b. Dummy google-services.json for releaseUnsigned CI builds if missing
-  const gsPath = path.join(
-    clientDir, 'shared', 'android', 'app', 'src', 'releaseUnsigned', 'google-services.json'
-  )
-  if (!fs.existsSync(gsPath)) {
-    const dummyGs = {
-      project_info: {
-        project_number: '123456789012',
-        project_id: 'keybase-zh-local',
-        storage_bucket: 'keybase-zh-local.appspot.com',
-      },
-      client: [
-        {
-          client_info: {
-            mobilesdk_app_id: '1:123456789012:android:0000000000000000',
-            android_client_info: { package_name: 'io.keybase.ossifrage.unsigned' },
-          },
-          api_key: [{ current_key: 'AIzaSyDummyKeyForUnsignedLocalBuild000000' }],
+  // 1b. Dummy google-services.json for releaseUnsigned & PlayPublisher CI builds if missing
+  const gsTargets = [
+    path.join(clientDir, 'shared', 'android', 'app', 'src', 'releaseUnsigned', 'google-services.json'),
+    path.join(clientDir, 'shared', 'android', 'app', 'for-ci', 'google-services.json'),
+  ]
+  const dummyGs = {
+    project_info: {
+      project_number: '123456789012',
+      project_id: 'keybase-zh-local',
+      storage_bucket: 'keybase-zh-local.appspot.com',
+    },
+    client: [
+      {
+        client_info: {
+          mobilesdk_app_id: '1:123456789012:android:0000000000000000',
+          android_client_info: { package_name: 'io.keybase.ossifrage.unsigned' },
         },
-      ],
-      configuration_version: '1',
+        api_key: [{ current_key: 'AIzaSyDummyKeyForUnsignedLocalBuild000000' }],
+      },
+    ],
+    configuration_version: '1',
+  }
+  for (const gsPath of gsTargets) {
+    if (!fs.existsSync(gsPath)) {
+      if (!dryRun) {
+        fs.mkdirSync(path.dirname(gsPath), { recursive: true })
+        fs.writeFileSync(gsPath, JSON.stringify(dummyGs, null, 2) + '\n', 'utf8')
+      }
+      report.android.push(path.relative(clientDir, gsPath) + ' (CI placeholder)')
     }
-    if (!dryRun) {
-      fs.mkdirSync(path.dirname(gsPath), { recursive: true })
-      fs.writeFileSync(gsPath, JSON.stringify(dummyGs, null, 2) + '\n', 'utf8')
-    }
-    report.android.push(path.relative(clientDir, gsPath) + ' (CI placeholder)')
   }
 
   // 2. iOS Info.plist
