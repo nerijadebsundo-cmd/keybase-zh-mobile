@@ -1,0 +1,156 @@
+name: Build Keybase Mobile (zh-CN)
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "上游 keybase/client 的 commit SHA 或分支名"
+        required: false
+        default: "2073911aa786268d25c2fe52c748f292dfb3f053"
+  push:
+    branches: [main]
+    paths:
+      - "i18n/**"
+      - "scripts/**"
+      - ".github/workflows/build-mobile.yml"
+
+env:
+  UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || '2073911aa786268d25c2fe52c748f292dfb3f053' }}
+
+jobs:
+  build-android:
+    name: Build Android APK (zh-CN)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout localization repo
+        uses: actions/checkout@v4
+
+      - name: Checkout keybase/client
+        uses: actions/checkout@v4
+        with:
+          repository: keybase/client
+          ref: ${{ env.UPSTREAM_REF }}
+          path: upstream
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: upstream/go/go.mod
+
+      - name: Install Android NDK & Build Tools
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
+            "platforms;android-37" \
+            "build-tools;37.0.0" \
+            "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> $GITHUB_ENV
+
+      - name: Apply Simplified Chinese localization
+        run: |
+          npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+          node scripts/apply-zh.mjs ./upstream
+
+      - name: Install Yarn dependencies & build Go Android library
+        working-directory: upstream/shared
+        env:
+          CHECK_CI: "0"
+          KEYBASE_BUILD: "zh-cn"
+          TARGETS: "android/arm64,android/arm"
+        run: |
+          corepack enable
+          yarn modules
+          yarn run android:gobuild
+
+      - name: Assemble Android APK (releaseUnsigned)
+        working-directory: upstream/shared/android
+        run: |
+          ./gradlew assembleReleaseUnsigned -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Keybase-zh-CN-android-apk
+          path: upstream/shared/android/app/build/outputs/apk/releaseUnsigned/*.apk
+          if-no-files-found: error
+
+  build-ios:
+    name: Build iOS Unsigned IPA (zh-CN)
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - name: Checkout localization repo
+        uses: actions/checkout@v4
+
+      - name: Checkout keybase/client
+        uses: actions/checkout@v4
+        with:
+          repository: keybase/client
+          ref: ${{ env.UPSTREAM_REF }}
+          path: upstream
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: upstream/go/go.mod
+
+      - name: Apply Simplified Chinese localization
+        run: |
+          npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+          node scripts/apply-zh.mjs ./upstream
+
+      - name: Install Yarn deps, Go iOS framework & CocoaPods
+        working-directory: upstream/shared
+        env:
+          CHECK_CI: "0"
+          KEYBASE_BUILD: "zh-cn"
+          LC_ALL: en_US.UTF-8
+          LANG: en_US.UTF-8
+        run: |
+          corepack enable
+          yarn modules
+          yarn run ios:gobuild
+          yarn ios:pod:install
+
+      - name: Build unsigned iOS Release .app & package IPA
+        working-directory: upstream/shared/ios
+        run: |
+          xcodebuild \
+            -workspace Keybase.xcworkspace \
+            -scheme Keybase \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p build/Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/Keybase.app build/Payload/
+          cd build && zip -qr Keybase-zh-CN-ios-unsigned.ipa Payload
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Keybase-zh-CN-ios-ipa
+          path: upstream/shared/ios/build/Keybase-zh-CN-ios-unsigned.ipa
+          if-no-files-found: error

@@ -1,0 +1,15 @@
+{
+  "name": "keybase-zh-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Keybase 移动端（Android & iOS）简体中文汉化补丁与自动构建工具",
+  "scripts": {
+    "extract": "node scripts/extract-ui.mjs",
+    "apply": "node scripts/apply-zh.mjs",
+    "verify": "node scripts/apply-zh.mjs --dry-run"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.2"
+  }
+}

@@ -1,0 +1,89 @@
+import fs from 'node:fs'
+import path from 'node:path'
+
+function escapeXml(str) {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, "\\'")
+}
+
+export function patchNativeResources(clientDir, nativeDict, dryRun = false) {
+  const report = { android: [], ios: [] }
+
+  // 1. Android strings.xml (both values/ and values-zh-rCN/)
+  const androidResDir = path.join(clientDir, 'shared', 'android', 'app', 'src', 'main', 'res')
+  if (fs.existsSync(androidResDir) && nativeDict.androidStringsXml) {
+    const lines = ['<resources>']
+    for (const [key, val] of Object.entries(nativeDict.androidStringsXml)) {
+      lines.push(`    <string name="${key}">${escapeXml(val)}</string>`)
+    }
+    lines.push('</resources>', '')
+    const xmlContent = lines.join('\n')
+
+    for (const sub of ['values', 'values-zh-rCN']) {
+      const targetDir = path.join(androidResDir, sub)
+      const targetFile = path.join(targetDir, 'strings.xml')
+      if (!dryRun) {
+        fs.mkdirSync(targetDir, { recursive: true })
+        fs.writeFileSync(targetFile, xmlContent, 'utf8')
+      }
+      report.android.push(path.relative(clientDir, targetFile))
+    }
+  }
+
+  // 1b. Dummy google-services.json for releaseUnsigned CI builds if missing
+  const gsPath = path.join(
+    clientDir, 'shared', 'android', 'app', 'src', 'releaseUnsigned', 'google-services.json'
+  )
+  if (!fs.existsSync(gsPath)) {
+    const dummyGs = {
+      project_info: {
+        project_number: '123456789012',
+        project_id: 'keybase-zh-local',
+        storage_bucket: 'keybase-zh-local.appspot.com',
+      },
+      client: [
+        {
+          client_info: {
+            mobilesdk_app_id: '1:123456789012:android:0000000000000000',
+            android_client_info: { package_name: 'io.keybase.ossifrage.unsigned' },
+          },
+          api_key: [{ current_key: 'AIzaSyDummyKeyForUnsignedLocalBuild000000' }],
+        },
+      ],
+      configuration_version: '1',
+    }
+    if (!dryRun) {
+      fs.mkdirSync(path.dirname(gsPath), { recursive: true })
+      fs.writeFileSync(gsPath, JSON.stringify(dummyGs, null, 2) + '\n', 'utf8')
+    }
+    report.android.push(path.relative(clientDir, gsPath) + ' (CI placeholder)')
+  }
+
+  // 2. iOS Info.plist
+  const plistPath = path.join(clientDir, 'shared', 'ios', 'Keybase', 'Info.plist')
+  if (fs.existsSync(plistPath) && nativeDict.iosInfoPlist) {
+    let plist = fs.readFileSync(plistPath, 'utf8')
+    let changed = 0
+    for (const [key, val] of Object.entries(nativeDict.iosInfoPlist)) {
+      const re = new RegExp(`(<key>${key}<\\/key>\\s*<string>)([\\s\\S]*?)(<\\/string>)`)
+      if (re.test(plist)) {
+        const safeVal = val
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+        plist = plist.replace(re, `$1${safeVal}$3`)
+        changed++
+      }
+    }
+    if (!dryRun && changed > 0) {
+      fs.writeFileSync(plistPath, plist, 'utf8')
+    }
+    report.ios.push(`${path.relative(clientDir, plistPath)} (${changed} keys)`)
+  }
+
+  return report
+}

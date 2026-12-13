@@ -1,0 +1,25 @@
+{
+  "androidStringsXml": {
+    "app_name": "Keybase",
+    "send_to": "发送到",
+    "channel_name": "Keybase 聊天",
+    "channel_description": "聊天消息通知",
+    "general_channel_name": "通用通知",
+    "general_channel_description": "其他重要 Keybase 通知",
+    "notif_follows_name": "新增关注",
+    "notif_follow_desc": "有人关注我时通知我",
+    "notif_devices_name": "设备变更",
+    "notif_device_description": "我的设备状态发生变化时通知我"
+  },
+  "iosInfoPlist": {
+    "CFBundleDevelopmentRegion": "zh_CN",
+    "NSCameraUsageDescription": "用于扫描二维码及拍摄视频聊天附件",
+    "NSContactsUsageDescription": "用于邀请通讯录好友加入 Keybase。我们仅搜索匹配联系人，不会在服务器保留你的通讯录数据。",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "用于在 Keybase 中与他人分享你的位置。",
+    "NSLocationAlwaysUsageDescription": "用于在 Keybase 中与他人分享你的位置。",
+    "NSLocationWhenInUseUsageDescription": "用于在 Keybase 中与他人分享你的位置。",
+    "NSMicrophoneUsageDescription": "用于录制语音消息和视频聊天音频",
+    "NSPhotoLibraryAddUsageDescription": "用于保存聊天消息中的图片",
+    "NSPhotoLibraryUsageDescription": "用于在聊天消息中发送图片附件"
+  }
+}

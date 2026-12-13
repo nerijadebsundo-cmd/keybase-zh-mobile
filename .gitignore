@@ -1,0 +1,7 @@
+node_modules/
+_upstream/
+_upstream.tar.gz
+extracted-ui.json
+*.apk
+*.ipa
+.DS_Store
