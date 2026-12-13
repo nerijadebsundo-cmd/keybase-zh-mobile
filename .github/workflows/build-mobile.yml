@@ -154,6 +154,7 @@ jobs:
             build
           mkdir -p build/Payload
           cp -R build/DerivedData/Build/Products/Release-iphoneos/Keybase.app build/Payload/
+          rm -rf build/Payload/Keybase.app/PlugIns
           cd build && zip -qr Keybase-zh-CN-ios-unsigned.ipa Payload
 
       - name: Upload iOS IPA artifact

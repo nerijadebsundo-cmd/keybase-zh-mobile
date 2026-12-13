@@ -102,5 +102,19 @@ export function patchNativeResources(clientDir, nativeDict, dryRun = false) {
     report.ios.push(`${path.relative(clientDir, plistPath)} (${changed} keys)`)
   }
 
+  // 2b. Enable securityAccessGroupOverride in AppDelegate.swift so free Apple ID sideloading avoids Keychain -34018
+  const appDelegatePath = path.join(clientDir, 'shared', 'ios', 'Keybase', 'AppDelegate.swift')
+  if (fs.existsSync(appDelegatePath)) {
+    const src = fs.readFileSync(appDelegatePath, 'utf8')
+    const patched = src.replace(
+      /let securityAccessGroupOverride\s*=\s*false/g,
+      'let securityAccessGroupOverride = true'
+    )
+    if (patched !== src) {
+      if (!dryRun) fs.writeFileSync(appDelegatePath, patched, 'utf8')
+      report.ios.push(`${path.relative(clientDir, appDelegatePath)} (securityAccessGroupOverride=true)`)
+    }
+  }
+
   return report
 }
