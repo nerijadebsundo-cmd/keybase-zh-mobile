@@ -52,11 +52,10 @@ jobs:
 
       - name: Install Android NDK & Build Tools
         run: |
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
-            "platforms;android-37" \
-            "build-tools;37.0.0" \
-            "ndk;28.2.13676358"
+          SDKMGR="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMGR" --licenses || true
+          "$SDKMGR" "ndk;28.2.13676358"
+          "$SDKMGR" --channel=3 "platforms;android-37" "build-tools;37.0.0" || true
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> $GITHUB_ENV
 
       - name: Apply Simplified Chinese localization
