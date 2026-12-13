@@ -7,6 +7,14 @@ on:
         description: "上游 keybase/client 的 commit SHA 或分支名"
         required: false
         default: "2073911aa786268d25c2fe52c748f292dfb3f053"
+      platform:
+        description: "编译平台"
+        type: choice
+        default: "all"
+        options:
+          - all
+          - ios
+          - android
   push:
     branches: [main]
     paths:
@@ -20,6 +28,7 @@ env:
 jobs:
   build-android:
     name: Build Android APK (zh-CN)
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.platform != 'ios' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -88,7 +97,8 @@ jobs:
 
   build-ios:
     name: Build iOS Unsigned IPA (zh-CN)
-    runs-on: macos-15
+    if: ${{ github.event_name != 'workflow_dispatch' || github.event.inputs.platform != 'android' }}
+    runs-on: macos-26
     timeout-minutes: 75
     steps:
       - name: Select latest Xcode (Swift 6.2+)
