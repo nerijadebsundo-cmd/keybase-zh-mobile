@@ -66,6 +66,20 @@ export function patchNativeResources(clientDir, nativeDict, dryRun = false) {
     }
   }
 
+  // 1c. Disable Google Play Publisher plugin in app/build.gradle for standalone APK builds
+  const appGradlePath = path.join(clientDir, 'shared', 'android', 'app', 'build.gradle')
+  if (fs.existsSync(appGradlePath)) {
+    let gradle = fs.readFileSync(appGradlePath, 'utf8')
+    const orig = gradle
+    gradle = gradle.replace(/^import com\.github\.triplet\.gradle\.androidpublisher\.ResolutionStrategy\r?\n/m, '')
+    gradle = gradle.replace(/^apply plugin:\s*['"]com\.github\.triplet\.play['"]\r?\n/m, '')
+    gradle = gradle.replace(/\n\s*play\s*\{[\s\S]*?\n\s*\}\r?\n/m, '\n')
+    if (gradle !== orig) {
+      if (!dryRun) fs.writeFileSync(appGradlePath, gradle, 'utf8')
+      report.android.push(path.relative(clientDir, appGradlePath) + ' (disabled play-publisher)')
+    }
+  }
+
   // 2. iOS Info.plist
   const plistPath = path.join(clientDir, 'shared', 'ios', 'Keybase', 'Info.plist')
   if (fs.existsSync(plistPath) && nativeDict.iosInfoPlist) {
