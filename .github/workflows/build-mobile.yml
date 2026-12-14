@@ -15,12 +15,6 @@ on:
           - all
           - ios
           - android
-  push:
-    branches: [main]
-    paths:
-      - "i18n/**"
-      - "scripts/**"
-      - ".github/workflows/build-mobile.yml"
 
 env:
   UPSTREAM_REF: ${{ github.event.inputs.upstream_ref || '2073911aa786268d25c2fe52c748f292dfb3f053' }}

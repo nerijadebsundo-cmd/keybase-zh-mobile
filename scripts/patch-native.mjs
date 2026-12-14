@@ -102,7 +102,7 @@ export function patchNativeResources(clientDir, nativeDict, dryRun = false) {
     report.ios.push(`${path.relative(clientDir, plistPath)} (${changed} keys)`)
   }
 
-  // 2b. Enable securityAccessGroupOverride in AppDelegate.swift so free Apple ID sideloading avoids Keychain -34018
+  // 2b. Enable securityAccessGroupOverride in AppDelegate.swift
   const appDelegatePath = path.join(clientDir, 'shared', 'ios', 'Keybase', 'AppDelegate.swift')
   if (fs.existsSync(appDelegatePath)) {
     const src = fs.readFileSync(appDelegatePath, 'utf8')
@@ -113,6 +113,33 @@ export function patchNativeResources(clientDir, nativeDict, dryRun = false) {
     if (patched !== src) {
       if (!dryRun) fs.writeFileSync(appDelegatePath, patched, 'utf8')
       report.ios.push(`${path.relative(clientDir, appDelegatePath)} (securityAccessGroupOverride=true)`)
+    }
+  }
+
+  // 2c. Fix Go hardcoded "99229SGT5K.group.keybase" & use sandbox SecretStoreFile on Darwin/iOS to completely eliminate Keychain -34018 on sideloaded builds
+  const goEnvPath = path.join(clientDir, 'go', 'libkb', 'env.go')
+  if (fs.existsSync(goEnvPath)) {
+    const src = fs.readFileSync(goEnvPath, 'utf8')
+    const patched = src.replace(
+      'return "99229SGT5K.group.keybase"',
+      'return ""'
+    )
+    if (patched !== src) {
+      if (!dryRun) fs.writeFileSync(goEnvPath, patched, 'utf8')
+      report.ios.push(`${path.relative(clientDir, goEnvPath)} (cleared 99229SGT5K.group.keybase)`)
+    }
+  }
+
+  const goSecretDarwinPath = path.join(clientDir, 'go', 'libkb', 'secret_store_darwin.go')
+  if (fs.existsSync(goSecretDarwinPath)) {
+    const src = fs.readFileSync(goSecretDarwinPath, 'utf8')
+    const patched = src.replace(
+      'return KeychainSecretStore{}',
+      'return NewSecretStoreFile(mctx.G().Env.GetDataDir())'
+    )
+    if (patched !== src) {
+      if (!dryRun) fs.writeFileSync(goSecretDarwinPath, patched, 'utf8')
+      report.ios.push(`${path.relative(clientDir, goSecretDarwinPath)} (use sandbox SecretStoreFile)`)
     }
   }
 
